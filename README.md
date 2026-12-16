@@ -1,4 +1,4 @@
-# 🤖 AI 얼굴 나이 측정기 (메이커페어 체험 부스)
+# ✨ Beauty Inside (제6회 광탄중학교 Maker Faire 체험 부스)
 
 노트북 웹캠에 얼굴을 비추고 **측정하기**를 누르면 "나이 측정중…" 화면이 3초 동안 나오고, AI가 추정한 **성별과 나이**를 보여 주는 웹앱입니다.
 
@@ -39,6 +39,8 @@ python -m http.server 8000
 | `beauty.js` | 매력 포인트 찾기 (부위 선택, 측정, 확대, 비교) |
 | `fx.js` | 효과음(Web Audio로 합성, 음원 파일 없음)과 폭죽 효과 |
 | `vendor/face-api.esm.js` | 얼굴 인식 라이브러리 [@vladmandic/face-api](https://github.com/vladmandic/face-api) 1.7.15 (MIT) |
+| `images/` | 행사 포스터 2장 (왼쪽에 6초마다 번갈아 나옴, 누르면 넘어감) |
+| `fonts/` | 주아체(제목·버튼), 고운돋움(본문). 자주 쓰는 한글만 남겨 크기를 줄임 (OFL) |
 | `models/` | 얼굴 찾기(Tiny Face Detector), 나이·성별 추정, 얼굴 68개 점(랜드마크) 모델 |
 
 ## 수업에 쓸 때 참고할 점

@@ -96,7 +96,7 @@ function drawFace() {
   g.restore();
   // 부위 이름 표시
   const lab = `${PARTS[hover].emoji} ${PARTS[hover].name}`;
-  g.font = 'bold 22px sans-serif';
+  g.font = '24px Jua, sans-serif';
   const tw = g.measureText(lab).width;
   g.fillStyle = 'rgba(0,0,0,.6)';
   g.beginPath();

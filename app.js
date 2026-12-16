@@ -102,6 +102,7 @@ async function onStart() {
 
     els.intro.hidden = true;
     els.stage.hidden = false;
+    els.startBtn.blur();
     setStatus(els.status, '');
     running = true;
     loop();
@@ -317,7 +318,7 @@ els.againBtn.addEventListener('click', () => {
 });
 document.addEventListener('keydown', (e) => {
   if ((e.code === 'Space' || e.code === 'Enter') && running && !measuring && !paused
-      && !(e.target instanceof HTMLButtonElement)) {
+      && !(e.target instanceof HTMLButtonElement && e.target.offsetParent !== null)) {
     e.preventDefault();
     onMeasure();
   }

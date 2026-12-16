@@ -1,3 +1,5 @@
+@font-face { font-family: "Jua"; src: url("fonts/Jua-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Gowun Dodum"; src: url("fonts/GowunDodum-Regular.woff2") format("woff2"); font-display: swap; }
 * { box-sizing: border-box; }
 :root {
   --bg: #f4f6fb;
@@ -10,7 +12,7 @@
 }
 html, body { margin: 0; }
 body {
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  font-family: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   background: var(--bg);
   color: var(--ink);
   line-height: 1.6;
@@ -131,7 +133,7 @@ header { position: relative; }
 
 /* ---------- 결과 카드 버튼 ---------- */
 .result button { width: 100%; margin-top: 8px; }
-.beauty-btn { background: linear-gradient(90deg, #f06595, #cc5de8); border-color: transparent; font-size: 1.15rem; animation: pulse 1.6s ease-in-out infinite; }
+button.beauty-btn { background: linear-gradient(90deg, #f06595, #cc5de8); border-color: transparent; font-size: 1.15rem; animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(1.03); box-shadow: 0 0 18px rgba(240,101,149,.55); } }
 
 /* ---------- 매력 포인트 모달 ---------- */
@@ -173,3 +175,67 @@ header { position: relative; }
 .fireworks { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 20; }
 .compare:has(#aiCard[hidden]) { grid-template-columns: minmax(0, 520px); justify-content: center; }
 .zoom canvas { height: clamp(180px, 30vh, 280px); object-fit: cover; }
+
+/* ---------- 말랑말랑한 글꼴 (제목·버튼·강조는 주아체, 본문은 고운돋움) ---------- */
+h1, h2, h3, b, strong, button, summary, .tag, .praise, .compare-text,
+.analyze, .loading, .result .age, .result .gender, .result .label, .comment {
+  font-family: "Jua", "Gowun Dodum", "Malgun Gothic", sans-serif;
+  font-weight: normal;
+}
+body { font-synthesis: none; letter-spacing: .01em; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); letter-spacing: .02em; display: flex; justify-content: center; align-items: center; gap: .3em; }
+h1 .title-text {
+  background: linear-gradient(90deg, #f06595, #cc5de8 50%, #5c7cfa);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding: 0 .05em;
+}
+h1 .sparkle { display: inline-block; animation: bob 2.4s ease-in-out infinite; }
+h1 .sparkle:last-child { animation-delay: 1.2s; }
+@keyframes bob { 50% { transform: translateY(-6px) rotate(12deg); } }
+.sub { font-size: 1.05rem; }
+:root { --bg: #fdf6ff; --accent: #845ef7; }
+.card, .modal-card { border-radius: 24px; }
+button { border-radius: 18px; }
+button.primary { box-shadow: 0 4px 0 rgba(95, 61, 196, .35); }
+button.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(95, 61, 196, .35); }
+.result .age { color: #845ef7; }
+.result .gender { color: #f06595; }
+
+/* ---------- 왼쪽 포스터 + 오른쪽 앱 ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 720px);
+  justify-content: center;
+  align-items: start;
+  gap: 24px;
+  padding: 0 16px;
+  flex: 1;
+  width: 100%;
+}
+.layout main { margin: 0; padding: 16px 0; max-width: none; }
+.posters {
+  position: sticky;
+  top: 16px;
+  margin-top: 16px;
+  aspect-ratio: 1086 / 1448;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(80, 40, 140, .25);
+  cursor: pointer;
+}
+.posters img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+.posters img.on { opacity: 1; }
+@media (max-width: 980px) {
+  .layout { grid-template-columns: minmax(0, 720px); }
+  .posters { position: relative; top: 0; width: min(100%, 360px); justify-self: center; }
+}
