@@ -3,7 +3,7 @@
 // "숫자로 본 조화"가 가장 돋보이는 부위를 찾아 비교해 준다.
 // 원칙: 점수나 순위를 보여 주지 않고, 단점은 말하지 않으며, 실제로 잰 값만 근거로 칭찬한다.
 import * as faceapi from './vendor/face-api.esm.js';
-import { sfx, fireworks, playSong, stopSong } from './fx.js';
+import { sfx, fireworks, playSong, stopSong } from './fx.js?v=8';
 
 const PARTS = {
   eyes:  { name: '눈',     obj: '눈을',     emoji: '👀' },

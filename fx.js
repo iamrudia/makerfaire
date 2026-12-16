@@ -169,26 +169,29 @@ export const SONG = {
 let song = null;
 let fadeTimer = null;
 
-export function playSong() {
+export function isSongPlaying() { return !!song; }
+export function playSong(onEnd) {
   stopSong();
   if (muted) return;
   const a = new Audio(SONG.file);
   let fellBack = false;
-  const fallback = () => { if (!fellBack) { fellBack = true; musicBox(); } };
+  const fallback = () => { if (!fellBack) { fellBack = true; song = null; musicBox(); if (onEnd) setTimeout(onEnd, 5000); } };
+  song = a;
   a.volume = SONG.volume;
   a.addEventListener('error', fallback, { once: true });
+  a.addEventListener('ended', () => { if (song === a) { stopSong(); if (onEnd) onEnd(); } }, { once: true });
   a.addEventListener('loadedmetadata', () => {
     a.currentTime = SONG.start < a.duration - 1 ? SONG.start : 0;   // 노래보다 긴 시작 위치면 처음부터
   }, { once: true });
   a.play().then(() => {
-    song = a;
+    if (song !== a) return;   // 그사이 멈춤
     // 끝나기 2초 전부터 서서히 작아지게
     fadeTimer = setTimeout(() => {
       const step = SONG.volume / 20;
       fadeTimer = setInterval(() => {
         if (!song) return;
         song.volume = Math.max(0, song.volume - step);
-        if (song.volume <= 0) stopSong();
+        if (song.volume <= 0) { stopSong(); if (onEnd) onEnd(); }
       }, 100);
     }, Math.max(0, SONG.length - 2) * 1000);
   }).catch(fallback);

@@ -1,8 +1,8 @@
 // AI 얼굴 나이·성별 측정기
 // 모든 처리는 브라우저 안에서만 이루어지며, 영상이나 사진을 저장하거나 서버로 보내지 않습니다.
 import * as faceapi from './vendor/face-api.esm.js';
-import { initAudio, sfx, setMuted, isMuted, SONG } from './fx.js';
-import { initBeauty, openBeauty } from './beauty.js';
+import { initAudio, sfx, setMuted, isMuted, SONG, playSong, stopSong, isSongPlaying } from './fx.js?v=8';
+import { initBeauty, openBeauty } from './beauty.js?v=8';
 
 const MEASURE_MS = 3000;   // 측정 시간(밀리초)
 const MIN_SAMPLES = 5;     // 결과를 내기 위한 최소 추정 횟수
@@ -348,19 +348,41 @@ async function dbGet(key) {
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
+const DEFAULT_SONG = { file: SONG.file, start: SONG.start };
 function useSong(rec) {
+  if (SONG.file.startsWith('blob:')) URL.revokeObjectURL(SONG.file);
   SONG.file = URL.createObjectURL(rec.blob);
   SONG.start = rec.start || 0;
-  $('songName').textContent = `노래: ${rec.name} (${SONG.start}초부터 ${SONG.length}초)`;
+  $('songName').textContent = `✅ 노래: ${rec.name} (${SONG.start}초부터 ${SONG.length}초)`;
+  $('songReset').hidden = false;
 }
 $('songBtn').addEventListener('click', () => $('songFile').click());
+$('songTest').addEventListener('click', () => {
+  initAudio();
+  if (isSongPlaying()) { stopSong(); $('songTest').textContent = '▶ 들어 보기'; return; }
+  playSong(() => { $('songTest').textContent = '▶ 들어 보기'; });
+  $('songTest').textContent = '■ 멈추기';
+});
+$('songReset').addEventListener('click', async () => {
+  stopSong();
+  if (SONG.file.startsWith('blob:')) URL.revokeObjectURL(SONG.file);
+  Object.assign(SONG, DEFAULT_SONG);
+  $('songName').textContent = '노래: 기본 오르골 멜로디';
+  $('songReset').hidden = true;
+  try { await dbSet('song', null); } catch (err) { console.error(err); }
+});
 $('songFile').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  const ans = prompt('노래를 몇 초부터 틀까요? (후렴 시작 위치, 예: 65)', '0');
+  e.target.value = '';   // 같은 파일을 다시 골라도 동작하도록
+  let ans = null;
+  try { ans = prompt('노래를 몇 초부터 틀까요? (후렴 시작 위치, 예: 65)', '0'); } catch { /* 팝업이 막힌 환경 */ }
   const rec = { blob: file, name: file.name, start: Math.max(0, Number(ans) || 0) };
   useSong(rec);
-  try { await dbSet('song', rec); } catch (err) { console.error(err); }
+  try { await dbSet('song', rec); } catch (err) {
+    console.error(err);
+    $('songName').textContent += ' · 이번에만 적용 (시크릿 창에서는 저장이 안 돼요)';
+  }
 });
 dbGet('song').then((rec) => { if (rec) useSong(rec); }).catch(() => {});
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Beauty Inside · 메이커페어</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header>
@@ -140,6 +140,8 @@
   <footer>
     <div class="song-setting">
       <button id="songBtn" class="small">🎵 노래 고르기</button>
+      <button id="songTest" class="small">▶ 들어 보기</button>
+      <button id="songReset" class="small" hidden>↺ 기본 멜로디로</button>
       <span id="songName">노래: 기본 오르골 멜로디</span>
       <input id="songFile" type="file" accept="audio/*" hidden>
     </div>제6회 광탄중학교 Maker Faire · 광탄중 WeAreMakers · 얼굴 인식: face-api (MIT) · 글꼴: 주아체, 고운돋움 (OFL)</footer>
@@ -154,6 +156,7 @@
       document.getElementById('posters').addEventListener('click', () => { next(); clearInterval(timer); timer = setInterval(next, 6000); });
     })();
   </script>
-  <script type="module" src="app.js"></script>
+  <!-- 파일을 고치면 ?v= 숫자를 올려야 브라우저가 옛 파일을 안 씀 (app.js 안의 import 숫자도 같이) -->
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>
