@@ -3,7 +3,7 @@
 // "숫자로 본 조화"가 가장 돋보이는 부위를 찾아 비교해 준다.
 // 원칙: 점수나 순위를 보여 주지 않고, 단점은 말하지 않으며, 실제로 잰 값만 근거로 칭찬한다.
 import * as faceapi from './vendor/face-api.esm.js';
-import { sfx, fireworks } from './fx.js';
+import { sfx, fireworks, playSong, stopSong } from './fx.js';
 
 const PARTS = {
   eyes:  { name: '눈',     obj: '눈을',     emoji: '👀' },
@@ -46,6 +46,7 @@ export async function openBeauty(snapshot, onClose) {
 
 function closeBeauty() {
   $('beauty').hidden = true;
+  stopSong();
   snap = null; pts = null; regions = null;   // 사진을 바로 버림
   for (const id of ['zoomMine', 'zoomAi']) $(id).innerHTML = '';
   if (onCloseCb) onCloseCb();
@@ -152,7 +153,7 @@ const near = (r, ideal, tol) => Math.exp(-Math.abs(Math.log(r / ideal)) / tol); 
 const pct = (v) => `${Math.round(v * 100)}%`;
 const fx2 = (v) => v.toFixed(2);
 
-function analyze(raw) {
+export function analyze(raw) {
   // 고개 기울기를 보정: 두 눈을 잇는 선이 수평이 되도록 회전
   const eA = mid(...raw.slice(36, 42)), eB = mid(...raw.slice(42, 48));
   const ang = Math.atan2(eB.y - eA.y, eB.x - eA.x);
@@ -168,7 +169,7 @@ function analyze(raw) {
     const sy = sym(wA, wB);
     const ratio = gap / ((wA + wB) / 2);
     out.eyes = {
-      score: 0.5 * sy + 0.5 * near(ratio, 1, 0.25),
+      m: { eyeSym: sy, eyeFifth: near(ratio, 1, 0.25) },
       facts: [`양쪽 눈 크기 대칭 ${pct(sy)}`, `눈 너비 : 눈 사이 거리 = 1 : ${fx2(ratio)} (얼굴 5등분 규칙은 1 : 1)`],
       praise: sy >= 0.9
         ? '두 눈이 거울처럼 꼭 닮았어요. 또렷하고 반짝이는 눈빛이 매력 포인트!'
@@ -181,7 +182,7 @@ function analyze(raw) {
     const hA = mid(P[37], P[38]).y - P[19].y, hB = mid(P[43], P[44]).y - P[24].y;
     const s1 = sym(lA, lB), s2 = sym(Math.abs(hA), Math.abs(hB));
     out.brows = {
-      score: (s1 + s2) / 2,
+      m: { browLen: s1, browHeight: s2 },
       facts: [`눈썹 길이 대칭 ${pct(s1)}`, `눈과 눈썹 사이 높이 대칭 ${pct(s2)}`],
       praise: s2 >= s1
         ? '양쪽 눈썹 높이가 나란히 균형을 이뤄요. 표정을 또렷하게 만들어 주는 눈썹이에요!'
@@ -195,7 +196,7 @@ function analyze(raw) {
     const faceW = dist(P[0], P[16]);
     const straight = Math.max(0, 1 - (6 * Math.abs(P[30].x - midX)) / faceW);
     out.nose = {
-      score: 0.5 * near(ratio, 1, 0.3) + 0.5 * straight,
+      m: { noseRatio: near(ratio, 1, 0.3), noseStraight: straight },
       facts: [`콧볼 너비 : 눈 사이 거리 = ${fx2(ratio)} : 1 (얼굴 5등분 규칙은 1 : 1)`, `코끝이 얼굴 중심선에 맞는 정도 ${pct(straight)}`],
       praise: straight >= 0.85
         ? '코끝이 얼굴 한가운데에 반듯하게 자리 잡았어요. 얼굴의 중심을 딱 잡아 주는 코!'
@@ -210,7 +211,7 @@ function analyze(raw) {
     const mw = dist(P[48], P[54]), ipd = dist(eyeA, eyeB);
     const wr = mw / ipd;
     out.lips = {
-      score: (near(lr, 1.6, 0.4) + cornerSym + near(wr, 0.95, 0.25)) / 3,
+      m: { lipRatio: near(lr, 1.6, 0.4), lipCorner: cornerSym, lipWidth: near(wr, 0.95, 0.25) },
       facts: [`입꼬리 좌우 대칭 ${pct(cornerSym)}`, `아랫입술 : 윗입술 = ${fx2(lr)} : 1 (고전 미술 비율은 1.6 : 1)`],
       praise: cornerSym >= 0.9
         ? '양쪽 입꼬리가 똑같은 높이로 균형을 이뤄요. 웃을 때 가장 빛나는 입술!'
@@ -226,7 +227,7 @@ function analyze(raw) {
       .map(([a, b]) => sym(Math.abs(midX - P[a].x), Math.abs(P[b].x - midX)))
       .reduce((x, y) => x + y) / 3;
     out.face = {
-      score: (thirds + jawSym) / 2,
+      m: { thirds, jawSym },
       facts: [`턱선 좌우 대칭 ${pct(jawSym)}`, `얼굴 3등분 (눈썹~코끝 : 코끝~턱) = 1 : ${fx2(lowT / midT)} (고전 규칙은 1 : 1)`],
       praise: jawSym >= thirds
         ? '턱선이 양쪽으로 고르게 이어져요. 어느 각도에서 봐도 안정감 있는 얼굴형!'
@@ -234,6 +235,29 @@ function analyze(raw) {
     };
   }
   return out;
+}
+
+// ---------- AI의 선택 ----------
+// 측정값마다 원래 나오는 범위가 다르다. (예: 눈썹 높이 대칭은 누구나 95% 안팎, 눈 비율 값은 0.2 안팎)
+// 그래서 값을 그대로 비교하면 늘 큰 값이 나오는 부위(눈썹)만 뽑힌다.
+// 여러 얼굴 사진 21개에서 잰 평균과 표준편차로 "보통 사람보다 얼마나 돋보이는지"(표준점수)를 구해 비교한다.
+const BASE = {
+  eyeSym: [0.866, 0.071], eyeFifth: [0.190, 0.032],
+  browLen: [0.693, 0.138], browHeight: [0.953, 0.044],
+  noseRatio: [0.268, 0.074], noseStraight: [0.599, 0.206],
+  lipRatio: [0.625, 0.209], lipCorner: [0.748, 0.184], lipWidth: [0.659, 0.164],
+  thirds: [0.815, 0.130], jawSym: [0.614, 0.176],
+};
+function standardScore(info) {
+  const keys = Object.keys(info.m);
+  return keys.reduce((sum, k) => sum + (info.m[k] - BASE[k][0]) / BASE[k][1], 0) / keys.length;
+}
+function pickBest(res) {
+  const scores = Object.fromEntries(ORDER.map((p) => [p, standardScore(res[p])]));
+  const best = Math.max(...Object.values(scores));
+  // 거의 비슷하게 돋보이는 부위가 여럿이면 그중에서 고름 (측정 오차 수준의 차이)
+  const close = ORDER.filter((p) => scores[p] >= best - 0.15);
+  return close[Math.floor(Math.random() * close.length)];
 }
 
 // ---------- 결과 ----------
@@ -282,7 +306,7 @@ async function choose(part) {
   for (let i = 0; i < 4; i++) { sfx.scan(); await wait(450); }
 
   const res = analyze(pts);
-  const aiPick = ORDER.reduce((a, b) => (res[b].score > res[a].score ? b : a));
+  const aiPick = pickBest(res);
   const same = aiPick === part;
 
   fillCard('mine', part, res[part]);
@@ -296,9 +320,9 @@ async function choose(part) {
     : `내가 고른 ${PARTS[part].name}도 멋지고, AI는 자로 재 보니 ${PARTS[aiPick].name}에서 숫자로 된 조화를 찾았어요. 둘 다 내 매력이에요!`;
 
   show('bStepResult');
-  sfx.fanfare();
-  setTimeout(() => sfx.sparkle(), 500);
-  fireworks(same ? 8 : 5);
+  sfx.sparkle();
+  playSong();
+  fireworks(same ? 10 : 7);
   busy = false;
 }
 

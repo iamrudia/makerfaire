@@ -1,7 +1,7 @@
 // AI 얼굴 나이·성별 측정기
 // 모든 처리는 브라우저 안에서만 이루어지며, 영상이나 사진을 저장하거나 서버로 보내지 않습니다.
 import * as faceapi from './vendor/face-api.esm.js';
-import { initAudio, sfx, setMuted, isMuted } from './fx.js';
+import { initAudio, sfx, setMuted, isMuted, SONG } from './fx.js';
 import { initBeauty, openBeauty } from './beauty.js';
 
 const MEASURE_MS = 3000;   // 측정 시간(밀리초)
@@ -323,6 +323,46 @@ document.addEventListener('keydown', (e) => {
     onMeasure();
   }
 });
+
+// ---------- 노래 고르기 (이 노트북의 브라우저에만 저장, 서버로 보내지 않음) ----------
+function songDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('beauty-inside', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbSet(key, val) {
+  const db = await songDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').put(val, key);
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+async function dbGet(key) {
+  const db = await songDB();
+  return new Promise((res, rej) => {
+    const r = db.transaction('kv').objectStore('kv').get(key);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+function useSong(rec) {
+  SONG.file = URL.createObjectURL(rec.blob);
+  SONG.start = rec.start || 0;
+  $('songName').textContent = `노래: ${rec.name} (${SONG.start}초부터 ${SONG.length}초)`;
+}
+$('songBtn').addEventListener('click', () => $('songFile').click());
+$('songFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const ans = prompt('노래를 몇 초부터 틀까요? (후렴 시작 위치, 예: 65)', '0');
+  const rec = { blob: file, name: file.name, start: Math.max(0, Number(ans) || 0) };
+  useSong(rec);
+  try { await dbSet('song', rec); } catch (err) { console.error(err); }
+});
+dbGet('song').then((rec) => { if (rec) useSong(rec); }).catch(() => {});
 
 initBeauty();
 loadModels();

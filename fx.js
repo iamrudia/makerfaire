@@ -9,7 +9,7 @@ export function initAudio() {
   }
   if (ctx && ctx.state === 'suspended') ctx.resume();
 }
-export function setMuted(m) { muted = m; }
+export function setMuted(m) { muted = m; if (m) stopSong(); }
 export function isMuted() { return muted; }
 
 function ready() { return ctx && !muted; }
@@ -155,4 +155,67 @@ export function fireworks(count = 5) {
       if (!animating) { animating = true; requestAnimationFrame(frame); }
     }, i * 350 + Math.random() * 200);
   }
+}
+
+// ---------- 매력 포인트 노래 ----------
+// sounds/beautiful.mp3 파일을 넣으면 그 노래를 잠깐 틀고, 없으면 직접 만든 오르골 멜로디를 연주한다.
+// 노래의 어느 부분을 몇 초 틀지 여기서 바꾸면 된다.
+export const SONG = {
+  file: 'sounds/beautiful.mp3',
+  start: 0,      // 시작 위치(초): 후렴이 나오는 초로 바꾸면 그 부분부터 나옴
+  length: 12,    // 트는 시간(초)
+  volume: 0.8,   // 0 ~ 1
+};
+let song = null;
+let fadeTimer = null;
+
+export function playSong() {
+  stopSong();
+  if (muted) return;
+  const a = new Audio(SONG.file);
+  let fellBack = false;
+  const fallback = () => { if (!fellBack) { fellBack = true; musicBox(); } };
+  a.volume = SONG.volume;
+  a.addEventListener('error', fallback, { once: true });
+  a.addEventListener('loadedmetadata', () => {
+    a.currentTime = SONG.start < a.duration - 1 ? SONG.start : 0;   // 노래보다 긴 시작 위치면 처음부터
+  }, { once: true });
+  a.play().then(() => {
+    song = a;
+    // 끝나기 2초 전부터 서서히 작아지게
+    fadeTimer = setTimeout(() => {
+      const step = SONG.volume / 20;
+      fadeTimer = setInterval(() => {
+        if (!song) return;
+        song.volume = Math.max(0, song.volume - step);
+        if (song.volume <= 0) stopSong();
+      }, 100);
+    }, Math.max(0, SONG.length - 2) * 1000);
+  }).catch(fallback);
+}
+
+export function stopSong() {
+  clearTimeout(fadeTimer);
+  clearInterval(fadeTimer);
+  if (song) { song.pause(); song = null; }
+}
+
+// 음원 파일이 없을 때 나오는 짧은 오르골 멜로디 (직접 작곡)
+function musicBox() {
+  const N = { C5: 523, D5: 587, E5: 659, F5: 698, G5: 784, A5: 880, B5: 988, C6: 1047, D6: 1175, E6: 1319 };
+  const melody = [
+    ['E5', 1], ['G5', 1], ['C6', 2], ['B5', 1], ['A5', 1], ['G5', 2],
+    ['A5', 1], ['C6', 1], ['E6', 2], ['D6', 1], ['C6', 1], ['D6', 2],
+    ['E6', 1], ['D6', 1], ['C6', 1], ['A5', 1], ['G5', 1], ['E5', 1], ['C6', 4],
+  ];
+  const beat = 0.22;
+  let t = 0.1;
+  for (const [n, len] of melody) {
+    tone({ freq: N[n], type: 'sine', dur: beat * len + 0.5, vol: 0.13, delay: t });
+    tone({ freq: N[n] * 2, type: 'sine', dur: 0.25, vol: 0.03, delay: t });   // 반짝이는 배음
+    t += beat * len;
+  }
+  // 아래에서 받쳐 주는 화음
+  [[262, 0], [220, 8], [175, 16], [196, 24]].forEach(([f, b]) =>
+    tone({ freq: f, type: 'triangle', dur: beat * 8, vol: 0.06, delay: 0.1 + b * beat }));
 }
