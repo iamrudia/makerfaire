@@ -8,6 +8,7 @@
 </head>
 <body>
   <header>
+    <button id="muteBtn" class="mute" title="소리 켜기/끄기">🔊</button>
     <h1>🤖 AI 얼굴 나이 측정기</h1>
     <p class="sub">인공지능은 내 얼굴을 보고 성별과 나이를 어떻게 추정할까?</p>
   </header>
@@ -63,15 +64,66 @@
         </div>
       </div>
       <p id="comment" class="comment"></p>
-      <button id="againBtn" class="primary">다시 측정하기</button>
+      <button id="beautyBtn" class="primary beauty-btn">💖 내 매력 포인트 찾기</button>
+      <button id="againBtn">다시 측정하기</button>
     </section>
+
+    <!-- 매력 포인트 찾기 -->
+    <div id="beauty" class="modal" hidden>
+      <div class="modal-card">
+        <button id="bClose" class="close" title="닫기">✕</button>
+
+        <div id="bStepPick">
+          <h2>💖 내 얼굴에서 가장 자신 있는 부위는?</h2>
+          <p class="sub">사진에서 그 부위를 눌러 보세요! AI의 생각과 비교해 줄게요.</p>
+          <canvas id="faceCanvas"></canvas>
+          <div id="bChips" class="chips">
+            <button data-part="eyes">👀 눈</button>
+            <button data-part="brows">✏️ 눈썹</button>
+            <button data-part="nose">👃 코</button>
+            <button data-part="lips">💋 입술</button>
+            <button data-part="face">🙂 얼굴형</button>
+          </div>
+        </div>
+
+        <div id="bStepAnalyze" class="analyze" hidden>
+          <div class="spinner pink"></div>
+          <p>AI가 매력 포인트를 분석하는 중<span class="dots"></span></p>
+          <p class="sub">📏 눈금자로 길이와 대칭을 재고 있어요</p>
+        </div>
+
+        <div id="bStepResult" hidden>
+          <h2 id="bTitle"></h2>
+          <div class="compare">
+            <div class="pick-card mine">
+              <p class="tag" id="mineTag"></p>
+              <div class="zoom" id="zoomMine"></div>
+              <h3 id="mineName"></h3>
+              <ul id="mineFacts" class="facts"></ul>
+              <p id="minePraise" class="praise"></p>
+            </div>
+            <div class="pick-card ai" id="aiCard">
+              <p class="tag">🤖 AI가 찾은 매력</p>
+              <div class="zoom" id="zoomAi"></div>
+              <h3 id="aiName"></h3>
+              <ul id="aiFacts" class="facts"></ul>
+              <p id="aiPraise" class="praise"></p>
+            </div>
+          </div>
+          <p id="bCompare" class="compare-text"></p>
+          <p class="note">💡 AI는 자로 잴 수 있는 길이·대칭·비율만 봐요. '5등분 규칙' 같은 고전 미술의 비율도 옛날 화가들이 정한 기준일 뿐, 아름다움의 정답은 아니에요. 사람마다, 문화마다 아름답다고 느끼는 건 다 달라요!</p>
+          <button id="bDone" class="primary">🏠 처음으로 (다음 친구 차례)</button>
+        </div>
+      </div>
+    </div>
 
     <details class="card about">
       <summary>AI는 어떻게 나이를 알아낼까? (원리 알아보기)</summary>
       <ul>
         <li><b>1단계 얼굴 찾기</b>: 작은 신경망(Tiny Face Detector)이 사진에서 얼굴이 있는 네모 영역을 찾아요.</li>
         <li><b>2단계 성별·나이 추정</b>: 잘라 낸 얼굴을 다른 신경망에 넣으면 나이(숫자)와 성별(남/여 중 어느 쪽에 가까운지 확률)이 나와요. 이 신경망은 나이와 성별이 표시된 수많은 얼굴 사진으로 미리 학습했어요.</li>
-        <li><b>3단계 평균 내기</b>: 한 장면만 보면 값이 흔들리기 때문에 3초 동안 여러 번 추정해서 평균을 내요.</li>
+        <li><b>매력 포인트 찾기</b>: 얼굴에서 눈꼬리, 콧볼, 입꼬리, 턱선 같은 68개 점을 찾은 뒤, 길이와 좌우 대칭, 비율을 계산해요. 그중 숫자로 본 조화가 가장 돋보이는 부위를 골라요.</li>
+        <li><b>평균 내기</b>: 한 장면만 보면 값이 흔들리기 때문에 3초 동안 여러 번 추정해서 평균을 내요.</li>
         <li><b>한계</b>: 조명, 각도, 표정, 안경, 화장에 따라 결과가 크게 달라져요. 학습 데이터에 어떤 사람이 많았는지에 따라 특정 나이대나 집단에서 더 많이 틀릴 수 있어요(데이터 편향). 성별도 겉모습만 보고 두 가지 중 하나로 고르는 것이라 실제와 다를 수 있어요. 그래서 이 결과는 <b>재미로만</b> 봐 주세요.</li>
       </ul>
     </details>

@@ -1,6 +1,8 @@
 // AI 얼굴 나이·성별 측정기
 // 모든 처리는 브라우저 안에서만 이루어지며, 영상이나 사진을 저장하거나 서버로 보내지 않습니다.
 import * as faceapi from './vendor/face-api.esm.js';
+import { initAudio, sfx, setMuted, isMuted } from './fx.js';
+import { initBeauty, openBeauty } from './beauty.js';
 
 const MEASURE_MS = 3000;   // 측정 시간(밀리초)
 const MIN_SAMPLES = 5;     // 결과를 내기 위한 최소 추정 횟수
@@ -16,7 +18,7 @@ const els = {
   hint: $('hint'),
   genderValue: $('genderValue'), genderConf: $('genderConf'),
   ageValue: $('ageValue'), ageRange: $('ageRange'), comment: $('comment'),
-  againBtn: $('againBtn'),
+  againBtn: $('againBtn'), beautyBtn: $('beautyBtn'), muteBtn: $('muteBtn'),
 };
 
 const detectorOptions = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
@@ -28,6 +30,9 @@ let running = false;
 let measuring = false;
 let samples = [];
 let measureStart = 0;
+let lastTick = 0;
+let paused = false;      // 매력 포인트 화면이 열려 있는 동안 얼굴 찾기 멈춤
+let snapshot = null;     // 측정이 끝난 순간의 정지 화면 (메모리에만 보관)
 
 // ---------- 1. 모델 불러오기 ----------
 async function loadModels() {
@@ -37,6 +42,7 @@ async function loadModels() {
     await Promise.all([
       faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
       faceapi.nets.ageGenderNet.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
     ]);
     els.startBtn.disabled = false;
     els.startBtn.textContent = '📷 카메라 켜기';
@@ -82,6 +88,8 @@ async function onStart() {
     setStatus(els.status, '이 브라우저는 카메라를 지원하지 않아요. 크롬이나 엣지에서 열어 주세요.', true);
     return;
   }
+  initAudio();
+  sfx.click();
   els.startBtn.disabled = true;
   setStatus(els.status, '카메라를 켜는 중…');
   try {
@@ -128,7 +136,7 @@ async function onFlip() {
 // ---------- 3. 얼굴 찾기 반복 ----------
 async function loop() {
   if (!running) return;
-  if (els.video.readyState >= 2) {
+  if (els.video.readyState >= 2 && !paused) {
     try {
       const faces = await faceapi.detectAllFaces(els.video, detectorOptions).withAgeAndGender();
       draw(faces);
@@ -177,8 +185,10 @@ function largest(faces) {
 // ---------- 4. 측정 ----------
 function onMeasure() {
   if (!running || measuring) return;
+  sfx.click();
   measuring = true;
   samples = [];
+  snapshot = null;
   measureStart = performance.now();
   els.result.hidden = true;
   els.loading.hidden = false;
@@ -191,6 +201,7 @@ function tickProgress() {
   if (!measuring) return;
   const t = Math.min(1, (performance.now() - measureStart) / MEASURE_MS);
   els.barFill.style.width = `${t * 100}%`;
+  if (performance.now() - lastTick > 250) { lastTick = performance.now(); sfx.tick(); }
   if (t >= 1) finishMeasure();
   else requestAnimationFrame(tickProgress);
 }
@@ -224,6 +235,8 @@ function finishMeasure() {
 
   els.genderValue.textContent = isMale ? '남성' : '여성';
   els.genderConf.textContent = `AI 확신도 ${conf}%`;
+  snapshot = grabFrame();
+  sfx.fanfare();
   els.ageValue.textContent = age;
   els.ageRange.textContent = low === high
     ? `${samples.length}번 측정`
@@ -251,6 +264,37 @@ function commentFor(age) {
   return '🧓 AI가 나이를 많이 봤어요! 웃는 얼굴로 다시 도전해 보세요.';
 }
 
+// 지금 화면을 정지 사진으로 (화면에 보이는 대로 좌우 반전 포함)
+function grabFrame() {
+  const { videoWidth: w, videoHeight: h } = els.video;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  if (els.wrap.classList.contains('mirror')) { g.translate(w, 0); g.scale(-1, 1); }
+  g.drawImage(els.video, 0, 0, w, h);
+  return c;
+}
+
+// ---------- 매력 포인트 찾기 ----------
+async function onBeauty() {
+  if (!snapshot || measuring) return;
+  sfx.click();
+  els.beautyBtn.disabled = true;
+  paused = true;
+  const ok = await openBeauty(snapshot, () => {
+    // 닫히면 다음 사람을 위해 초기화
+    paused = false;
+    snapshot = null;
+    els.result.hidden = true;
+    els.wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  els.beautyBtn.disabled = false;
+  if (!ok) {
+    paused = false;
+    els.hint.textContent = '얼굴이 잘 안 보였어요. 정면을 보고 다시 측정해 주세요!';
+  }
+}
+
 // ---------- 기타 ----------
 function setStatus(el, msg, isError = false) {
   el.textContent = msg;
@@ -261,15 +305,23 @@ els.startBtn.addEventListener('click', onStart);
 els.stopBtn.addEventListener('click', onStop);
 els.flipBtn.addEventListener('click', onFlip);
 els.measureBtn.addEventListener('click', onMeasure);
+els.beautyBtn.addEventListener('click', onBeauty);
+els.muteBtn.addEventListener('click', () => {
+  setMuted(!isMuted());
+  els.muteBtn.textContent = isMuted() ? '🔇' : '🔊';
+  initAudio();
+});
 els.againBtn.addEventListener('click', () => {
   els.wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
   onMeasure();
 });
 document.addEventListener('keydown', (e) => {
-  if ((e.code === 'Space' || e.code === 'Enter') && running && !measuring) {
+  if ((e.code === 'Space' || e.code === 'Enter') && running && !measuring && !paused
+      && !(e.target instanceof HTMLButtonElement)) {
     e.preventDefault();
     onMeasure();
   }
 });
 
+initBeauty();
 loadModels();
